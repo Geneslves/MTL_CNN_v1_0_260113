@@ -1,0 +1,31 @@
+# 氮含量专用配置
+# 继承base.yaml，仅覆盖差异部分
+
+_base_: ../base.yaml
+
+experiment:
+  name: "nitrogen_optimized"
+  target: "nitrogen"
+
+data:
+  labels_path: "data/processed/nitrogen_train.npy"
+  labels_test_path: "data/processed/nitrogen_test.npy"
+  labels_preaug_path: "data/processed/nitrogen_train_preaug.npy"
+
+label_transform:
+  mode: "robust"  # 对异常值鲁棒
+
+model:
+  # 最优注意力配置（测试R²=0.9792）
+  channel_attention: "cbam"     # CBAM通道+空间注意力
+  cbam_reduction: 16            # 通道降维比例
+  cbam_spatial_kernel: 7        # 空间卷积核
+  pooling_type: "avg"           # 平均池化
+  fusion_type: "gate"           # 门控融合
+  fusion_dim: 128               # 融合维度
+  gate_hidden: 128              # 门控隐藏层
+
+training:
+  loss:
+    type: "huber"
+    huber_delta: 1.0

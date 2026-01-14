@@ -1,0 +1,158 @@
+# AM-MTL-Net 多任务学习配置文件
+# 化学关联驱动的多任务学习 + 动态不确定性加权
+
+# ============ 实验设置 ============
+experiment:
+  name: "AM-MTL-Net"
+  seed: 42
+  device: "cuda"
+  timestamp_dir: true  # 是否在输出目录添加时间戳
+
+# ============ 数据配置 ============
+data:
+  # 原始数据目录 (使用 data/origin)
+  origin_dir: "data/origin"
+  
+  # 数据文件
+  nir_file: "855_NIR_Data_Export_Average.xlsx"
+  raman_file: "merged_data_avg_Raman.xlsx"
+  labels_file: "855_labels.xlsx"
+  
+  # 数据划分
+  test_ratio: 0.2  # 20% 固定物理隔离测试集
+  random_state: 42
+
+# ============ 任务配置 ============
+tasks:
+  # 固定顺序: N, P, K, pH, OM
+  names: ["N", "P", "K", "pH", "OM"]
+  display_names:
+    N: "碱解氮 (mg/kg)"
+    P: "速效磷 (mg/kg)"
+    K: "有效钾 (mg/kg)"
+    pH: "pH值"
+    OM: "有机质 (g/kg)"
+  
+  # 标签变换配置（处理偏态分布）
+  # 可选: standard, robust, log1p_standard, boxcox_standard
+  label_transforms:
+    N: "standard"           # N接近正态
+    P: "log1p_standard"     # P偏态明显，用log变换
+    K: "log1p_standard"     # K偏态明显，用log变换
+    pH: "standard"          # pH范围窄，standard即可
+    OM: "standard"          # OM接近正态
+
+# ============ 预处理配置 ============
+# 注意: 不使用数据增强，所有预处理在训练前完成
+
+preprocess:
+  # Raman预处理（强荧光必做）
+  raman:
+    # 基线校正 (airPLS/arPLS)
+    baseline_method: "airPLS"
+    baseline_lambda: 1.0e+6  # 平滑参数
+    baseline_p: 0.01         # 不对称参数
+    
+    # ROI裁剪（指纹区，强荧光下更稳）
+    roi: [400, 1800]  # cm⁻¹
+    
+    # SG平滑
+    sg_smooth: true
+    sg_window: 15
+    sg_poly: 2
+    
+    # 归一化
+    normalize: "l2"  # l2 或 area
+  
+  # NIR预处理
+  nir:
+    # 波段裁剪（可选）
+    crop: null  # [start_cm, end_cm]
+    
+    # SNV散射校正
+    snv: true
+    
+    # SG一阶导数
+    sg_deriv: 1
+    sg_window: 15
+    sg_poly: 2
+
+# ============ 模型配置 ============
+model:
+  type: "am_mtl_net"  # AM-MTL-Net模型
+  
+  # 编码器配置（控制参数量，600样本别太大）
+  encoder_dim: 256      # 编码器输出维度（原512改为256）
+  encoder_dropout: 0.2  # 编码器dropout
+  use_attention: true   # ECA通道注意力
+  
+  # 门控融合配置
+  fusion_type: "gate"   # gate|cross_gate
+  fusion_dim: 256       # 融合输出维度
+  fusion_hidden: 128    # 门控隐藏层
+  task_specific_fusion: true  # 任务级融合（解决P/K被压制问题）
+  
+  # 任务头配置
+  head_hidden: 128      # 任务头隐藏层 (256->128->1)
+  head_dropout: 0.1     # 任务头dropout
+  
+  # 动态不确定性加权
+  use_duw: true         # 启用DUW
+
+# ============ 损失函数配置 ============
+loss:
+  # 损失类型: duw (推荐), simple
+  type: "duw"
+  
+  # 基础损失: huber (推荐), mse, log_cosh, mae
+  base_loss: "huber"
+  huber_delta: 1.0  # Huber损失的delta
+
+# ============ 训练配置 ============
+training:
+  # 基本参数
+  epochs: 200
+  batch_size: 32
+  
+  # 优化器
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-4  # L2正则
+  
+  # 梯度裁剪
+  grad_clip: 1.0
+  
+  # 学习率调度
+  scheduler: "cosine"  # cosine, plateau, none
+  warmup_epochs: 10
+  min_lr: 1.0e-6
+
+# ============ 早停配置 ============
+early_stopping:
+  enabled: true
+  patience: 30
+  min_delta: 1.0e-4
+
+# ============ 交叉验证 ============
+cross_validation:
+  n_splits: 5
+  shuffle: true
+  ensemble_test: true  # 5-fold集成预测测试集
+
+# ============ 输出配置 ============
+output:
+  base_dir: "results/mtl"
+  save_models: true
+  save_predictions: true
+  save_visualizations: true
+
+# ============ 消融实验配置 ============
+ablation:
+  # STL vs MTL 对比
+  run_stl_baseline: false  # 是否运行单任务基线
+  
+  # MTL vs MTL+DUW 对比
+  run_without_duw: false   # 是否运行无DUW版本
+  
+  # 模态消融实验
+  modality_ablation: false  # 是否运行单模态消融
+  modalities: ["fusion", "nir_only", "raman_only"]  # fusion=双流融合, nir_only=仅NIR, raman_only=仅Raman

@@ -1,0 +1,51 @@
+# K值专用配置
+# 强化基线校正 + log1p变换
+
+_base_: ../base.yaml
+
+experiment:
+  name: "k_value_optimized"
+  target: "K_value"
+
+data:
+  labels_path: "data/processed/k_values_train.npy"
+  labels_test_path: "data/processed/k_values_test.npy"
+  labels_preaug_path: "data/processed/k_values_train_preaug.npy"
+
+preprocessing:
+  # K值对基线更敏感，使用更强的基线校正
+  nir_steps: ["sg_smooth", "snv", "robust_scaler"]
+  raman_steps: ["baseline", "sg_1st", "msc", "robust_scaler"]
+  raman_params:
+    window_length: 15
+    polyorder: 2
+    baseline_lambda: 1000   # 更强的基线校正
+    baseline_p: 0.0001
+
+label_transform:
+  mode: "log1p_standard"  # 处理偏态分布
+
+model:
+  # 最优注意力配置（测试R²=0.9859）
+  channel_attention: "eca"      # ECA通道注意力
+  eca_kernel_size: 0            # 自动计算
+  pooling_type: "avg"           # 平均池化
+  fusion_type: "gate"           # 门控融合
+  fusion_dim: 128               # 融合维度
+  gate_hidden: 128              # 门控隐藏层
+
+training:
+  loss:
+    type: "huber"
+    huber_delta: 2.0  # K值范围较大
+  
+  early_stopping:
+    patience: 35  # K值收敛较慢
+
+augmentation:
+  online:
+    gaussian_noise: 0.008  # 更保守
+    baseline_shift: 0.01   # K值对基线敏感
+    apply_prob: 0.35
+    mask_ratio: 0.025
+    mask_prob: 0.15

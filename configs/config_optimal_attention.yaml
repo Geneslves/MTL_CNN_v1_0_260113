@@ -1,0 +1,52 @@
+# Optimal attention training configuration (used by train_with_optimal_config.py)
+
+experiment:
+  seed: 42
+  n_folds: 5
+
+data:
+  base_dir: "data/processed"
+  use_preaug: true
+  preaug_multiplier: 5
+
+model:
+  type: "lightweight_attention"
+  gate_hidden: 128
+  dropout: 0.3
+
+training:
+  epochs: 150
+  min_epochs: 50
+  patience: 30
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 0.0001
+
+components:
+  K_value:
+    file: "k_values"
+    name: "K值"
+    attention: "eca"
+    expected_r2: 0.9859
+    gate_hidden: 128
+  nitrogen:
+    file: "nitrogen"
+    name: "氮含量"
+    attention: "cbam"
+    expected_r2: 0.9792
+    gate_hidden: 128
+  phosphorus:
+    file: "phosphorus"
+    name: "磷含量"
+    attention: "cbam"
+    expected_r2: 0.9729
+    gate_hidden: 128
+  organic_matter:
+    file: "organic_matter"
+    name: "有机质"
+    attention: "cbam"
+    expected_r2: 0.9735
+    gate_hidden: 128
+
+output:
+  base_dir: "results/optimal_training"

@@ -1,0 +1,91 @@
+# SpectralCNN 基础配置
+# 所有目标共享的默认配置
+
+experiment:
+  seed: 42
+  device: "cuda"
+
+data:
+  # 数据路径（相对于项目根目录）
+  nir_path: "data/processed/train_nir_spectra.npy"
+  raman_path: "data/processed/train_raman_spectra.npy"
+  
+  # 测试集
+  nir_test_path: "data/processed/test_nir_spectra.npy"
+  raman_test_path: "data/processed/test_raman_spectra.npy"
+  
+  # preaug数据（可选）
+  use_preaug: true
+  nir_preaug_path: "data/processed/train_nir_spectra_preaug.npy"
+  raman_preaug_path: "data/processed/train_raman_spectra_preaug.npy"
+  groups_preaug_path: "data/processed/sample_ids_preaug.npy"
+
+preprocessing:
+  enabled: true
+  
+  # NIR预处理
+  nir_steps: ["sg_smooth", "snv", "standard_scaler"]
+  nir_params:
+    window_length: 11
+    polyorder: 2
+  
+  # Raman预处理  
+  raman_steps: ["baseline", "sg_1st", "msc", "standard_scaler"]
+  raman_params:
+    window_length: 15
+    polyorder: 2
+    baseline_lambda: 10000
+    baseline_p: 0.001
+
+model:
+  type: "advanced"
+  nir_channels: 1845
+  raman_channels: 3201
+  dropout_rate: 0.4
+  use_groupnorm: true
+  num_groups: 8
+
+training:
+  epochs: 150
+  batch_size: 8
+  
+  optimizer:
+    type: "AdamW"
+    lr: 0.0001
+    weight_decay: 0.01
+  
+  scheduler:
+    type: "cosine_warmup"
+    warmup_epochs: 10
+    min_lr: 1e-6
+  
+  grad_clip:
+    enabled: true
+    max_norm: 0.5
+  
+  early_stopping:
+    enabled: true
+    patience: 30
+    min_delta: 0.001
+
+augmentation:
+  online:
+    enabled: true
+    gaussian_noise: 0.01
+    baseline_shift: 0.02
+    intensity_scale: [0.98, 1.02]
+    wavelength_shift: 0
+    apply_prob: 0.4
+    random_mask: true
+    mask_ratio: 0.03
+    mask_prob: 0.2
+
+cross_validation:
+  n_splits: 5
+  shuffle: true
+
+output:
+  base_dir: "results/cross_validation"
+  save_models: true
+  save_predictions: true
+  save_visualizations: true

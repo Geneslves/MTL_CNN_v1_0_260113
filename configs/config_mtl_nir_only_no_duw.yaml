@@ -1,0 +1,132 @@
+# AM-MTL-Net 配置文件 - NIR-only + 禁用DUW + 手动加权K/pH
+# 针对K/pH优化的实验配置
+# 基于PLS预处理筛选和模态消融实验结果
+
+# ============ 实验设置 ============
+experiment:
+  name: "AM-MTL-Net-NIR-Only-NoDUW"
+  seed: 42
+  device: "cuda"
+  timestamp_dir: true
+
+# ============ 数据配置 ============
+data:
+  origin_dir: "data/origin"
+  nir_file: "855_NIR_Data_Export_Average.xlsx"
+  raman_file: "merged_data_avg_Raman.xlsx"
+  labels_file: "855_labels.xlsx"
+  test_ratio: 0.2
+  random_state: 42
+
+# ============ 任务配置 ============
+tasks:
+  names: ["N", "P", "K", "pH", "OM"]
+  display_names:
+    N: "碱解氮 (mg/kg)"
+    P: "速效磷 (mg/kg)"
+    K: "有效钾 (mg/kg)"
+    pH: "pH值"
+    OM: "有机质 (g/kg)"
+  
+  # 标签变换
+  label_transforms:
+    N: "standard"
+    P: "log1p_standard"
+    K: "log1p_standard"
+    pH: "standard"
+    OM: "standard"
+  
+  # 手动任务权重 (核心改动: 提升K/pH权重)
+  task_weights:
+    N: 0.5      # 强任务，降低权重
+    P: 0.5      # 信息不足任务，保持低权重
+    K: 2.0      # 重点优化任务，提升权重
+    pH: 2.0     # 重点优化任务，提升权重
+    OM: 0.5     # 强任务，降低权重
+
+# ============ 预处理配置 ============
+preprocess:
+  raman:
+    baseline_method: "airPLS"
+    baseline_lambda: 1.0e+6
+    baseline_p: 0.01
+    roi: [400, 1800]
+    sg_smooth: true
+    sg_window: 15
+    sg_poly: 2
+    normalize: "l2"
+  
+  # NIR预处理 - 使用SNV+SG0（对K更友好，参考PLS筛选结果）
+  nir:
+    crop: null
+    snv: true
+    sg_deriv: 0        # 改为0阶导数，保留更多幅值信息
+    sg_window: 15
+    sg_poly: 2
+
+# ============ 模型配置 ============
+model:
+  type: "am_mtl_net"
+  
+  # 编码器配置
+  encoder_dim: 256
+  encoder_dropout: 0.2
+  use_attention: true
+  
+  # 融合配置 (NIR-only不使用Raman)
+  modality: "nir_only"   # 关键改动: 只用NIR
+  fusion_type: "gate"
+  fusion_dim: 256
+  fusion_hidden: 128
+  task_specific_fusion: true
+  
+  # 任务头配置
+  head_hidden: 128
+  head_dropout: 0.1
+  
+  # 禁用DUW (核心改动)
+  use_duw: false         # 禁用DUW，使用手动权重
+
+# ============ 损失函数配置 ============
+loss:
+  type: "simple"         # 简单加权损失（非DUW）
+  base_loss: "huber"
+  huber_delta: 1.0
+  
+  # 任务损失权重（与tasks.task_weights一致）
+  task_weights:
+    N: 0.5
+    P: 0.5
+    K: 2.0
+    pH: 2.0
+    OM: 0.5
+
+# ============ 训练配置 ============
+training:
+  epochs: 200
+  batch_size: 32
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  scheduler: "cosine"
+  warmup_epochs: 10
+  min_lr: 1.0e-6
+
+# ============ 早停配置 ============
+early_stopping:
+  enabled: true
+  patience: 30
+  min_delta: 1.0e-4
+
+# ============ 交叉验证 ============
+cross_validation:
+  n_splits: 5
+  shuffle: true
+  ensemble_test: true
+
+# ============ 输出配置 ============
+output:
+  base_dir: "results/mtl_nir_only_no_duw"
+  save_models: true
+  save_predictions: true
+  save_visualizations: true

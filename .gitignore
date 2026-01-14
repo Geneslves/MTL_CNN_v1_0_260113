@@ -1,0 +1,39 @@
+## Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+## Environments & editors
+.vscode/
+.env
+.venv/
+venv/
+
+## Logs
+*.log
+
+## Data & Models (large/binary artifacts)
+data/processed/*.npy
+!data/processed/*_clean.npy
+results/**
+!results/README.md
+models/**
+
+## Checkpoints & pickles
+*.pth
+*.pkl
+
+## OS files
+.DS_Store
+Thumbs.db
+
+old/
+archive/legacy_code/
+
+## Auto-generated run configs
+temp_configs/
+
+## Test outputs
+test_outputs/
+*.test.yaml

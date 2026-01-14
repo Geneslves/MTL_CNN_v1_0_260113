@@ -1,0 +1,75 @@
+# ============================================================================
+# AM-MTL-Net 配置 - Quantile加权版本
+# 用于测试QuantileWeightedLoss对P/K/pH预测塌缩的改善效果
+# ============================================================================
+
+# 继承基础配置
+_base_: config_mtl.yaml
+
+# ============ 损失函数配置 ============
+loss:
+  # 使用分位数加权损失
+  type: "quantile"
+  
+  # 基础损失: huber (推荐), mse, log_cosh, mae
+  base_loss: "huber"
+  huber_delta: 1.0
+  
+  # 分位数加权参数
+  n_bins: 5             # 减少bin数量，增加权重差异
+  min_weight: 0.3       # 更低的最小权重
+  max_weight: 5.0       # 更高的最大权重（针对尾部稀疏样本）
+
+# ============ 训练配置 ============
+training:
+  epochs: 100         # 测试用100 epochs
+  batch_size: 32
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  scheduler: "cosine"
+  warmup_epochs: 10
+  min_lr: 1.0e-6
+
+# ============ 模型配置 ============
+model:
+  encoder_dim: 256
+  fusion_dim: 256
+  fusion_hidden: 128
+  head_hidden: 128
+  encoder_dropout: 0.2
+  head_dropout: 0.1
+  use_attention: true
+  use_duw: true
+  task_specific_fusion: true  # 启用任务级融合
+
+# ============ 数据配置 ============
+data:
+  origin_dir: "data/origin"
+  test_ratio: 0.2
+  random_state: 42
+
+# ============ 任务配置 ============
+tasks:
+  label_transforms:
+    N: "standard"
+    P: "log1p_standard"   # 偏态分布使用log变换
+    K: "log1p_standard"   # 偏态分布使用log变换
+    pH: "standard"
+    OM: "standard"
+
+# ============ 预处理配置 ============
+preprocess:
+  nir:
+    snv: true
+    sg:
+      apply: true
+      window: 15
+      poly: 2
+      deriv: 1
+  raman:
+    roi: [400, 1800]
+    baseline:
+      method: "airPLS"
+      lambda_: 1.0e+6
+    normalize: "l2"

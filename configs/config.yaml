@@ -1,0 +1,83 @@
+# 20251231 cross-validation configuration (preaug pipeline)
+# Matches the runs in results/cross_validation/20251231_*.
+training:
+  learning_rate: 0.0003
+  min_lr: 5e-8
+  epochs: 250
+  batch_size: 32
+  patience: 35
+  dropout_rate: 0.35
+  weight_decay: 0.0003
+  grad_clip: 0.5
+  use_amp: true
+  scheduler_patience: 15
+  scheduler_factor: 0.5
+  max_norm_check: true
+  max_weight_norm: 500.0
+  nan_detection_patience: 5
+  emergency_lr_scale: 0.05
+
+augmentation:
+  enabled: false
+  gaussian_noise: 0.01
+  baseline_shift: 0.02
+  intensity_scale: [0.98, 1.02]
+  wavelength_shift: 0
+  apply_prob: 0.0
+  mixup:
+    enabled: false
+    prob: 1.0
+    alpha: 0.2
+
+model:
+  type: advanced
+  input_channels: 12
+  dropout_rate: 0.35
+  use_batch_norm: false
+  use_groupnorm: true
+
+optimizer:
+  type: AdamW
+  lr_scheduler: ReduceLROnPlateau
+  scheduler_params:
+    mode: min
+    factor: 0.5
+    patience: 15
+
+loss:
+  type: SmoothL1Loss
+  beta: 1.0
+  overrides:
+    nitrogen:
+      type: HuberLoss
+      delta: 1.0
+
+label_transform:
+  default: standard
+  boxcox_shift: 1.0e-6
+  overrides:
+    nitrogen: standard
+    organic_matter: standard
+    phosphorus: standard
+
+device: auto
+
+output:
+  results_dir: results
+  save_best_model: true
+  generate_visualizations: true
+  log_level: INFO
+
+data:
+  data_dir: data/processed
+  batch_size: 32
+  test_split: 0.2
+  val_split: 0.2
+  train_version_priority: [preaug]
+  test_version_priority: [preaug]
+  use_stratified_cv: true
+
+spectral_preprocess:
+  enabled: false
+  nir_method: standard
+  raman_method: baseline

@@ -1,0 +1,82 @@
+# 多尺度编码器实验配置
+# Step 5: 使用多尺度池化 + 任务特定注意力改进 K/P 预测
+
+# ============ 模型配置 ============
+model:
+  type: "multiscale"  # 使用新的多尺度模型
+  
+  # 多尺度池化参数 - 简化版（减少特征维度）
+  pool_sizes: [1, 4]  # 只用全局和4段，减少特征维度
+  
+  # 波段注意力
+  use_band_attention: true
+  num_bands: 8  # 减少波段数
+  
+  # 任务特定注意力
+  use_task_attention: true
+  task_attn_hidden: 64  # 减小隐藏层
+  
+  # 标准参数
+  dropout: 0.4  # 提高dropout
+  use_groupnorm: true
+  num_groups: 8
+
+# ============ 数据配置 ============
+data:
+  modality: "fusion"  # fusion, nir_only, raman_only
+
+# ============ 预处理配置 ============
+preprocessing:
+  nir:
+    snv: true
+    sg_deriv: 0  # 0阶导数，保留振幅信息（对K重要）
+    sg_window: 11
+    sg_poly: 3
+  raman:
+    roi: [400, 1800]
+    baseline: "airpls"
+    baseline_lambda: 1.0e+6
+    normalize: true
+
+# ============ 训练配置 ============
+training:
+  epochs: 150
+  batch_size: 16  # 减小batch size提高梯度噪声
+  learning_rate: 0.0003  # 降低学习率
+  weight_decay: 0.001  # 增加正则化
+  
+  # 学习率调度
+  scheduler:
+    type: "cosine"
+    warmup_epochs: 10
+    min_lr: 1.0e-6
+  
+  # 早停
+  early_stopping:
+    patience: 40  # 增加耐心
+    min_delta: 0.0001
+
+# ============ 损失函数配置 ============
+loss:
+  use_duw: true
+  base_loss: "mse"
+  
+  # DUW 参数
+  n_bins: 15
+  sigma: 0.3
+  lds_kernel: "gaussian"
+
+# ============ 交叉验证 ============
+cv:
+  n_folds: 5
+  test_ratio: 0.2
+  seed: 42
+
+# ============ 任务配置 ============
+tasks:
+  label_transforms:
+    N: "standard"
+    P: "log1p_standard"
+    K: "log1p_standard"
+    pH: "standard"
+    OM: "standard"
